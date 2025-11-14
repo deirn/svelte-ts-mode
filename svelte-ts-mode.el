@@ -90,7 +90,7 @@ In the future, we may pin a version.")
       "each_statement" "each_start_expr"
       "else_each_statement" "else_expr"
       "each_end_expr"
-      
+
       ;; await
       "await_statement" "await_start_expr"
       "then_statement" "then_expr"
@@ -115,11 +115,11 @@ In the future, we may pin a version.")
    :feature 'definition
    '((tag_name) @font-lock-function-name-face)
 
-   
+
    :language 'svelte
    :feature 'comment
    '((comment) @font-lock-comment-face)
-   
+
    :language 'svelte
    :feature 'keyword
    '([(special_block_keyword)
@@ -132,7 +132,7 @@ In the future, we may pin a version.")
    '(["{" "}"] @font-lock-bracket-face
      "=" @font-lock-operator-face
      ["<" ">" "</" "/>" "#" ":" "/" "@"] @font-lock-delimiter-face)
-   
+
    :language 'svelte
    :feature 'property
    '((attribute_name) @font-lock-property-name-face)
@@ -196,7 +196,7 @@ NODE, PARENT and BOL see `treesit-simple-indent-rules'."
 
             ;; key
             ("key_end_expr" "key_statement")
-            
+
             ;; each
             ("each_end_expr" "each_statement")
 
@@ -239,7 +239,7 @@ NODE, PARENT and BOL see `treesit-simple-indent-rules'."
 
      ((parent-is "document") column-0 0)
      ((parent-is "comment") prev-adaptive-prefix 0)
-     
+
      ((node-is ,svelte-ts-mode--indent-close-types-regexp)
       svelte-ts-mode--indent-close-type-find-matching-parent-bol 0)
 
@@ -261,10 +261,11 @@ NODE, PARENT and BOL see `treesit-simple-indent-rules'."
 (defun svelte-ts-mode--prefix-font-lock-settings-features-name (prefix settings)
   "Prefix with PREFIX the font lock features in SETTINGS."
   (mapcar (lambda (setting)
-            (list (nth 0 setting)
-                  (nth 1 setting)
-                  (intern (format "%s-%s" prefix (nth 2 setting)))
-                  (nth 3 setting)))
+            (cl-loop for entry in setting
+                     for i from 0
+                     collect (if (= i 2)
+                                 (intern (format "%s-%s" prefix (nth 2 setting)))
+                               entry)))
           settings))
 
 
@@ -383,10 +384,10 @@ ARGS: rest args for `comment-normalize-vars'."
      fill-paragraph-function nil
      comment-line-break-function #'comment-indent-new-line
      comment-multi-line nil
-     
+
      comment-indent-function #'comment-indent-default
      comment-line-break-function #'comment-indent-new-line)
-    
+
     (pcase (treesit-language-at (point))
       ((or 'typescript 'javascript)
        (c-ts-common-comment-setup))
@@ -401,7 +402,7 @@ ARGS: rest args for `comment-normalize-vars'."
        (setq-local comment-indent-function #'sgml-comment-indent)
        (setq-local comment-line-break-function #'sgml-comment-indent-new-line))
       (_ (error "Invalid language symbol!")))
-    
+
     (apply fun args)))
 
 (defun svelte-ts-mode-clean-advice ()
@@ -416,9 +417,9 @@ ARGS: rest args for `comment-normalize-vars'."
     (error "Tree-sitter for svelte isn't available"))
 
   (setq treesit-primary-parser (treesit-parser-create 'svelte))
-  
+
   ;; Font-lock.
-  (setq-local treesit-font-lock-settings svelte-ts-mode-font-lock-settings)
+  (treesit-add-font-lock-rules svelte-ts-mode-font-lock-settings)
   (setq-local treesit-font-lock-feature-list svelte-ts-mode-font-lock-features-list)
 
   ;; Indent.
@@ -427,10 +428,9 @@ ARGS: rest args for `comment-normalize-vars'."
 
   (when (svelte-ts-mode--treesit-buffer-ready 'javascript)
     (require 'js)
-    (setq-local treesit-font-lock-settings
-                (append treesit-font-lock-settings
-                        (svelte-ts-mode--prefix-font-lock-settings-features-name
-                         "javascript" js--treesit-font-lock-settings)))
+    (treesit-add-font-lock-rules
+     (svelte-ts-mode--prefix-font-lock-settings-features-name
+      "javascript" (js--treesit-font-lock-settings)))
     (setq-local treesit-simple-indent-rules
                 (append treesit-simple-indent-rules
                         (svlete-ts-mode--simple-indent-modify-rules
@@ -438,7 +438,7 @@ ARGS: rest args for `comment-normalize-vars'."
                          '((javascript ((parent-is "program")
                                         svelte-ts-mode--script-style-tag-bol
                                         svelte-ts-mode-indent-offset)))
-                         js--treesit-indent-rules
+                         (js--treesit-indent-rules)
                          :replace)))
     (setq-local treesit-font-lock-feature-list
                 (svelte-ts-mode--merge-font-lock-features
@@ -453,11 +453,10 @@ ARGS: rest args for `comment-normalize-vars'."
 
   (when (svelte-ts-mode--treesit-buffer-ready 'typescript)
     (require 'typescript-ts-mode)
-    (setq-local treesit-font-lock-settings
-                (append treesit-font-lock-settings
-                        (svelte-ts-mode--prefix-font-lock-settings-features-name
-                         "typescript"
-                         (typescript-ts-mode--font-lock-settings 'typescript))))
+    (treesit-add-font-lock-rules
+     (svelte-ts-mode--prefix-font-lock-settings-features-name
+      "typescript"
+      (typescript-ts-mode--font-lock-settings 'typescript)))
     (setq-local treesit-simple-indent-rules
                 (append treesit-simple-indent-rules
                         (svlete-ts-mode--simple-indent-modify-rules
@@ -477,13 +476,12 @@ ARGS: rest args for `comment-normalize-vars'."
                     (constant expression identifier number pattern property)
                     (operator function bracket delimiter)))))
     (treesit-parser-create 'typescript))
-  
+
   (when (svelte-ts-mode--treesit-buffer-ready 'css)
     (require 'css-mode)
-    (setq-local treesit-font-lock-settings
-                (append treesit-font-lock-settings
-                        (svelte-ts-mode--prefix-font-lock-settings-features-name
-                         "css" css--treesit-settings)))
+    (treesit-add-font-lock-rules
+     (svelte-ts-mode--prefix-font-lock-settings-features-name
+      "css" css--treesit-settings))
     (setq-local treesit-simple-indent-rules
                 (append treesit-simple-indent-rules
                         (svlete-ts-mode--simple-indent-modify-rules
